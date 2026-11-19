@@ -528,7 +528,7 @@
                     <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5">
                         <i class="fa-solid fa-print"></i> Cetak / PDF
                     </button>
-                    <button onclick="deleteSelectedMonthData('month-select-mengaji')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus seluruh data bulan ini">
+                    <button onclick="deleteSelectedMonthData('month-select-mengaji', 'mengaji')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus seluruh data mengaji bulan ini">
                         <i class="fa-solid fa-trash-can"></i> Hapus Data Bulan Ini
                     </button>
                 </div>
@@ -575,7 +575,7 @@
                     <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5">
                         <i class="fa-solid fa-print"></i> Cetak / PDF
                     </button>
-                    <button onclick="deleteSelectedMonthData('month-select-presensi')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus seluruh data bulan ini">
+                    <button onclick="deleteSelectedMonthData('month-select-presensi', 'presensi_guru')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus seluruh data ketidakhadiran guru bulan ini">
                         <i class="fa-solid fa-trash-can"></i> Hapus Data Bulan Ini
                     </button>
                 </div>
@@ -656,7 +656,7 @@
                     <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5">
                         <i class="fa-solid fa-print"></i> Cetak / PDF
                     </button>
-                    <button onclick="deleteSelectedMonthData('month-start-siswa')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus data rentang bulan ini">
+                    <button onclick="deleteSelectedMonthData('month-start-siswa', 'siswa')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition" title="Hapus data presensi siswa pada bulan awal yang dipilih">
                         <i class="fa-solid fa-trash-can"></i> Hapus Data Bulan Ini
                     </button>
                 </div>
@@ -2916,7 +2916,7 @@
             });
         }
 
-        window.deleteSelectedMonthData = function(monthInputId) {
+        window.deleteSelectedMonthData = function(monthInputId, category = 'all') {
             let monthInput = document.getElementById(monthInputId);
             let monthStr = monthInput ? monthInput.value : '';
             if (!monthStr) {
@@ -2930,28 +2930,54 @@
             const monthName = getMonthNameIndo(monthNum);
             const labelStr = `${monthName} ${year}`;
             
+            let titleText = `Hapus Data Bulan ${labelStr}`;
+            let msgText = `Apakah Anda yakin ingin MENGHAPUS SELURUH DATA pada bulan ${labelStr}?`;
+
+            if (category === 'mengaji') {
+                titleText = `Hapus Data Mengaji Guru (${labelStr})`;
+                msgText = `Apakah Anda yakin ingin menghapus data PEMANTAUAN MENGAJI GURU pada bulan ${labelStr}? Data ketidakhadiran guru & data siswa tetap aman.`;
+            } else if (category === 'presensi_guru') {
+                titleText = `Hapus Data Presensi Guru (${labelStr})`;
+                msgText = `Apakah Anda yakin ingin menghapus data KETIDAKHADIRAN GURU pada bulan ${labelStr}? Data mengaji & data siswa tetap aman.`;
+            } else if (category === 'siswa') {
+                titleText = `Hapus Data Presensi Siswa (${labelStr})`;
+                msgText = `Apakah Anda yakin ingin menghapus data PRESENSI, TERLAMBAT & IZIN PULANG SISWA pada bulan ${labelStr}? Data guru tetap aman.`;
+            }
+            
             showConfirmModal(
-                `Hapus Data Bulan ${labelStr}`,
-                `Apakah Anda yakin ingin MENGHAPUS SELURUH DATA pada bulan ${labelStr}?`,
+                titleText,
+                msgText,
                 () => {
-                    Object.keys(mengaji36Logs).forEach(key => { if (key.startsWith(monthStr)) delete mengaji36Logs[key]; });
-                    Object.keys(absenceLogs).forEach(key => { if (key.startsWith(monthStr)) delete absenceLogs[key]; });
-                    studentAbsenceList = studentAbsenceList.filter(item => !item.date || !item.date.startsWith(monthStr));
-                    studentLateList = studentLateList.filter(item => !item.date || !item.date.startsWith(monthStr));
-                    studentEarlyList = studentEarlyList.filter(item => !item.date || !item.date.startsWith(monthStr));
+                    if (category === 'mengaji' || category === 'all') {
+                        Object.keys(mengaji36Logs).forEach(key => { if (key.startsWith(monthStr)) delete mengaji36Logs[key]; });
+                        localStorage.setItem('piket_mengaji_logs', JSON.stringify(mengaji36Logs));
+                        renderRekapMengaji();
+                        renderMengaji36Grid();
+                    }
+
+                    if (category === 'presensi_guru' || category === 'all') {
+                        Object.keys(absenceLogs).forEach(key => { if (key.startsWith(monthStr)) delete absenceLogs[key]; });
+                        localStorage.setItem('piket_absence_logs', JSON.stringify(absenceLogs));
+                        renderRekapPresensi();
+                        renderTeacherAbsenceList();
+                    }
+
+                    if (category === 'siswa' || category === 'all') {
+                        studentAbsenceList = studentAbsenceList.filter(item => !item.date || !item.date.startsWith(monthStr));
+                        studentLateList = studentLateList.filter(item => !item.date || !item.date.startsWith(monthStr));
+                        studentEarlyList = studentEarlyList.filter(item => !item.date || !item.date.startsWith(monthStr));
+                        
+                        localStorage.setItem('piket_student_absences', JSON.stringify(studentAbsenceList));
+                        localStorage.setItem('piket_student_late', JSON.stringify(studentLateList));
+                        localStorage.setItem('piket_student_early', JSON.stringify(studentEarlyList));
+                        renderRekapSiswa();
+                        renderStudentAbsenceTable();
+                        renderLateList();
+                        renderEarlyList();
+                    }
                     
-                    localStorage.setItem('piket_mengaji_logs', JSON.stringify(mengaji36Logs));
-                    localStorage.setItem('piket_absence_logs', JSON.stringify(absenceLogs));
-                    localStorage.setItem('piket_student_absences', JSON.stringify(studentAbsenceList));
-                    localStorage.setItem('piket_student_late', JSON.stringify(studentLateList));
-                    localStorage.setItem('piket_student_early', JSON.stringify(studentEarlyList));
                     pushToCloud();
-                    
-                    renderRekapMengaji();
-                    renderRekapPresensi();
-                    renderRekapSiswa();
-                    
-                    showToast(`Seluruh data bulan ${labelStr} berhasil dihapus!`);
+                    showToast(`${titleText} berhasil dihapus!`);
                 }
             );
         };
